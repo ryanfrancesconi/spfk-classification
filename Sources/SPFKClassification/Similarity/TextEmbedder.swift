@@ -6,7 +6,7 @@ import SPFKBase
 import SPFKSearch
 
 /// Embeds described phrases with a model's text half, read from a model folder, in the vector
-/// space of the model's image half.
+/// space of the model's media half.
 ///
 /// The model and the tokenizer's vocabulary are loaded on the first call and held until
 /// ``release()``. Calls may overlap.
@@ -21,24 +21,24 @@ public actor TextEmbedder: SimilarityTextEncoder {
     /// Whether the model is held, or on its way to being.
     public var isLoaded: Bool { loading != nil }
 
-    /// The text half runs on the CPU unless told otherwise: it does not compile for the Neural
-    /// Engine, and on the GPU it loads several times slower and holds its weights a second time.
-    public init(model: TextEmbeddingModel = .siglip2, folder: URL, computeUnits: MLComputeUnits = .cpuOnly) {
+    /// Runs on the model's own ``TextEmbeddingModel/computeUnits`` unless told otherwise.
+    public init(model: TextEmbeddingModel, folder: URL, computeUnits: MLComputeUnits? = nil) {
         self.model = model
         self.folder = folder
-        self.computeUnits = computeUnits
+        self.computeUnits = computeUnits ?? model.computeUnits
     }
 
     /// `text`'s vector. Empty text has one too, the model's for no words.
     public func encode(_ text: String) async throws -> SimilarityVector {
         let loaded = try await loadedModel()
-        let ids = model.inputIDs(for: text, tokenizer: loaded.tokenizer)
+        let tokens = model.tokenIDs(for: text, tokenizer: loaded.tokenizer)
 
-        let input = try MLMultiArray(shape: [1, NSNumber(value: model.contextLength)], dataType: .int32)
-        input.withUnsafeMutableBytes { pointer, _ in
-            _ = pointer.bindMemory(to: Int32.self).update(fromContentsOf: ids)
+        var features = try [model.inputName: Self.feature(model.padded(tokens))]
+        if let maskName = model.attentionMaskName {
+            let mask = [Int32](repeating: 1, count: tokens.count) + [Int32](repeating: 0, count: model.contextLength - tokens.count)
+            features[maskName] = try Self.feature(mask)
         }
-        let provider = try MLDictionaryFeatureProvider(dictionary: [model.inputName: MLFeatureValue(multiArray: input)])
+        let provider = try MLDictionaryFeatureProvider(dictionary: features)
 
         try Task.checkCancellation()
         let output = try await loaded.model.prediction(from: provider)
@@ -69,13 +69,13 @@ public actor TextEmbedder: SimilarityTextEncoder {
 
         guard model.isInstalled(in: folder) else { throw TextEmbeddingError.modelNotInstalled(folder) }
 
+        let model = model, folder = folder
         let package = model.packageURL(in: folder)
-        let tokenizerURL = model.tokenizerURL(in: folder)
         let configuration = MLModelConfiguration()
         configuration.computeUnits = computeUnits
 
         let task = Task {
-            async let tokenizer = Self.tokenizer(at: tokenizerURL)
+            async let tokenizer = Self.tokenizer(of: model, in: folder)
             let loaded = try await LoadedModel.load(package: package, configuration: configuration)
             return try await Loaded(model: loaded, tokenizer: tokenizer)
         }
@@ -90,12 +90,20 @@ public actor TextEmbedder: SimilarityTextEncoder {
     }
 
     /// Off the actor, since reading the vocabulary is a fraction of a second of synchronous work.
-    private nonisolated static func tokenizer(at url: URL) async throws -> GemmaTokenizer {
-        try GemmaTokenizer(contentsOf: url)
+    private nonisolated static func tokenizer(of model: TextEmbeddingModel, in folder: URL) async throws -> any TextTokenizer {
+        try model.loadTokenizer(in: folder)
+    }
+
+    private static func feature(_ values: [Int32]) throws -> MLFeatureValue {
+        let array = try MLMultiArray(shape: [1, NSNumber(value: values.count)], dataType: .int32)
+        array.withUnsafeMutableBytes { pointer, _ in
+            _ = pointer.bindMemory(to: Int32.self).update(fromContentsOf: values)
+        }
+        return MLFeatureValue(multiArray: array)
     }
 }
 
 private struct Loaded: Sendable {
     let model: LoadedModel
-    let tokenizer: GemmaTokenizer
+    let tokenizer: any TextTokenizer
 }

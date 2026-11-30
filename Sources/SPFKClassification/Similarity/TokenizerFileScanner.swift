@@ -114,6 +114,15 @@ struct TokenizerFileScanner {
         return negative ? -value : value
     }
 
+    mutating func boolean() throws -> Bool {
+        let word: [UInt8] = try peek() == UInt8(ascii: "t") ? Array("true".utf8) : Array("false".utf8)
+        guard position + word.count <= bytes.count, word.indices.allSatisfy({ bytes[position + $0] == word[$0] }) else {
+            throw Failure.malformed(position)
+        }
+        position += word.count
+        return word.count == 4
+    }
+
     /// Skips the next value, whatever it is.
     mutating func skipValue() throws {
         switch try peek() {

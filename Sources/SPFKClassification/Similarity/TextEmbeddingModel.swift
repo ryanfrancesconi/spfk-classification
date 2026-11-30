@@ -1,11 +1,25 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-classification
 
+import CoreML
 import Foundation
 import SPFKSearch
 
-/// An image model's half that embeds described phrases, and the token input it was trained on.
+/// A model's half that embeds described phrases, and the token input it was trained on.
 public struct TextEmbeddingModel: Sendable, Hashable {
-    /// Equal to the image half's, since the two share one vector space.
+    /// How the tokenizer file is read and applied.
+    public enum Tokenizer: Sendable, Hashable {
+        /// Gemma's: spaces as U+2581, byte fallback.
+        case gemma
+    }
+
+    /// What is done to typed text before it is tokenized.
+    public enum Cleaning: Sendable, Hashable {
+        case none
+        /// open_clip's `canonicalize`, as ``CanonicalTextCleaning``.
+        case canonical
+    }
+
+    /// Equal to the media half's, since the two share one vector space.
     public let id: SimilarityProviderID
 
     /// The `.mlpackage`'s name inside the model folder, without its extension.
@@ -13,27 +27,44 @@ public struct TextEmbeddingModel: Sendable, Hashable {
 
     /// The tokenizer's file inside the model folder.
     public let tokenizerFileName: String
+    public let tokenizer: Tokenizer
+    public let cleaning: Cleaning
 
     /// The number of ids the model takes; longer text is cut, shorter text padded.
     public let contextLength: Int
-    public let padID: Int32
+    /// Put before the text's ids, when the model takes one.
+    public let startID: Int32?
     public let endID: Int32
+    public let padID: Int32
 
     public let dimension: Int
 
+    /// Where ``TextEmbedder`` runs the model unless told otherwise.
+    public let computeUnits: MLComputeUnits
+
     let inputName: String
+    /// The input marking the ids that are not padding, when the model takes one.
+    let attentionMaskName: String?
     let outputName: String
 
     /// SigLIP 2 base, `ViT-B-16-SigLIP2` `webli`, converted to 16-bit, with Gemma's tokenizer.
+    ///
+    /// On the CPU: the text half does not compile for the Neural Engine, and on the GPU it loads
+    /// several times slower and holds its weights a second time.
     public static let siglip2 = TextEmbeddingModel(
         id: ImageEmbeddingModel.siglip2.id,
         packageName: "siglip2_b16-text-fp16",
         tokenizerFileName: "tokenizer.json",
+        tokenizer: .gemma,
+        cleaning: .canonical,
         contextLength: 64,
-        padID: 0,
+        startID: nil,
         endID: 1,
+        padID: 0,
         dimension: 768,
+        computeUnits: .cpuOnly,
         inputName: "input_ids",
+        attentionMaskName: nil,
         outputName: "embedding"
     )
 
@@ -56,15 +87,42 @@ public struct TextEmbeddingModel: Sendable, Hashable {
             && FileManager.default.fileExists(atPath: tokenizerURL(in: folder).path)
     }
 
-    /// The model's input for `text`: its cleaned text's ids, cut to leave room for the end id, then padded.
-    public func inputIDs(for text: String, tokenizer: GemmaTokenizer) -> [Int32] {
-        inputIDs(forCleaned: CanonicalTextCleaning.clean(text), tokenizer: tokenizer)
+    /// Reads this model's tokenizer file from `folder`. Takes a fraction of a second, so call it
+    /// off the main actor.
+    public func loadTokenizer(in folder: URL) throws -> any TextTokenizer {
+        let url = tokenizerURL(in: folder)
+
+        switch tokenizer {
+        case .gemma: return try GemmaTokenizer(contentsOf: url)
+        }
     }
 
-    func inputIDs(forCleaned text: String, tokenizer: GemmaTokenizer) -> [Int32] {
-        var ids = Array(tokenizer.encode(text).prefix(contextLength - 1))
+    /// The model's input for `text`: its cleaned text's ids, cut to leave room for the start and
+    /// end ids, then padded.
+    public func inputIDs(for text: String, tokenizer: some TextTokenizer) -> [Int32] {
+        padded(tokenIDs(for: text, tokenizer: tokenizer))
+    }
+
+    func inputIDs(forCleaned text: String, tokenizer: some TextTokenizer) -> [Int32] {
+        padded(tokenIDs(forCleaned: text, tokenizer: tokenizer))
+    }
+
+    /// The ids before padding, start and end ids included.
+    func tokenIDs(for text: String, tokenizer: some TextTokenizer) -> [Int32] {
+        switch cleaning {
+        case .none: tokenIDs(forCleaned: text, tokenizer: tokenizer)
+        case .canonical: tokenIDs(forCleaned: CanonicalTextCleaning.clean(text), tokenizer: tokenizer)
+        }
+    }
+
+    func tokenIDs(forCleaned text: String, tokenizer: some TextTokenizer) -> [Int32] {
+        var ids: [Int32] = startID.map { [$0] } ?? []
+        ids.append(contentsOf: tokenizer.encode(text).prefix(contextLength - ids.count - 1))
         ids.append(endID)
-        ids.append(contentsOf: repeatElement(padID, count: contextLength - ids.count))
         return ids
+    }
+
+    func padded(_ ids: [Int32]) -> [Int32] {
+        ids + repeatElement(padID, count: contextLength - ids.count)
     }
 }

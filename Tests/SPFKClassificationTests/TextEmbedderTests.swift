@@ -41,7 +41,7 @@ final class TextEmbedderTests {
     }
 
     @Test func releaseDropsTheModelAndTheNextEncodeReloads() async throws {
-        let embedder = TextEmbedder(folder: SimilarityModelFixture.folder)
+        let embedder = TextEmbedder(model: .siglip2, folder: SimilarityModelFixture.folder)
         #expect(await !embedder.isLoaded)
 
         let before = try await embedder.encode("sunset over the ocean")
@@ -78,13 +78,13 @@ final class TextEmbedderTests {
 
 extension SigLIP2TextFixture {
     /// One encoder for the run, so the model loads once.
-    static let embedder = TextEmbedder(folder: SimilarityModelFixture.folder)
+    static let embedder = TextEmbedder(model: .siglip2, folder: SimilarityModelFixture.folder)
 }
 
 @Suite(.tags(.file))
 final class TextEmbedderFailureTests: BinTestCase {
     @Test func missingModelThrows() async {
-        let embedder = TextEmbedder(folder: bin)
+        let embedder = TextEmbedder(model: .siglip2, folder: bin)
 
         await #expect(throws: TextEmbeddingError.self) {
             _ = try await embedder.encode("a dog")
