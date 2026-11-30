@@ -8,6 +8,10 @@ Classifies the content of sound, images and video into identifiers with confiden
 keywords. Sound uses Apple's [SoundAnalysis](https://developer.apple.com/documentation/soundanalysis),
 and images and video use [Vision](https://developer.apple.com/documentation/vision).
 
+It also embeds sound, pictures and typed phrases as vectors for similarity search, through Core ML
+models the caller installs in a folder (CLAP for sound, SigLIP 2 for pictures), with the models'
+own tokenizers and input preparation reproduced in Swift.
+
 ## Features
 
 - Sound and image classification, with the built-in classifier or a custom Core ML model
