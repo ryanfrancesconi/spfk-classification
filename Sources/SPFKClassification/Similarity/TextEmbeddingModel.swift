@@ -10,6 +10,8 @@ public struct TextEmbeddingModel: Sendable, Hashable {
     public enum Tokenizer: Sendable, Hashable {
         /// Gemma's: spaces as U+2581, byte fallback.
         case gemma
+        /// RoBERTa's and GPT-2's: text split by GPT-2's pattern, each piece's UTF-8 bytes merged.
+        case byteLevelBPE
     }
 
     /// What is done to typed text before it is tokenized.
@@ -68,6 +70,27 @@ public struct TextEmbeddingModel: Sendable, Hashable {
         outputName: "embedding"
     )
 
+    /// CLAP `laion/larger_clap_general`'s text half, converted to 16-bit, with RoBERTa's tokenizer.
+    ///
+    /// On the CPU: a load takes milliseconds there, against about 2 s on the Neural Engine (where a
+    /// phrase is also five times slower) and 1 s on the GPU, which keeps its memory after a release.
+    public static let clap = TextEmbeddingModel(
+        id: AudioEmbeddingModel.clap.id,
+        packageName: "clap-text-fp16",
+        tokenizerFileName: "tokenizer.json",
+        tokenizer: .byteLevelBPE,
+        cleaning: .none,
+        contextLength: 64,
+        startID: 0,
+        endID: 2,
+        padID: 1,
+        dimension: 512,
+        computeUnits: .cpuOnly,
+        inputName: "input_ids",
+        attentionMaskName: "attention_mask",
+        outputName: "embedding"
+    )
+
     /// The package inside `folder`.
     public func packageURL(in folder: URL) -> URL {
         folder.appendingPathComponent(packageName + ".mlpackage", isDirectory: true)
@@ -94,6 +117,7 @@ public struct TextEmbeddingModel: Sendable, Hashable {
 
         switch tokenizer {
         case .gemma: return try GemmaTokenizer(contentsOf: url)
+        case .byteLevelBPE: return try ByteLevelBPETokenizer(contentsOf: url)
         }
     }
 
