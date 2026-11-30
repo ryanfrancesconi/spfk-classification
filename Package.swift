@@ -6,7 +6,7 @@ import PackageDescription
 let package = Package(
     name: "spfk-classification",
     defaultLocalization: "en",
-    platforms: [.macOS(.v13), .iOS(.v16),],
+    platforms: [.macOS(.v14), .iOS(.v17),],
     products: [
         .library(
             name: "SPFKClassification",
@@ -18,6 +18,7 @@ let package = Package(
         .package(url: "https://github.com/ryanfrancesconi/spfk-video", from: "1.3.0"),
         .package(url: "https://github.com/ryanfrancesconi/spfk-matroska", from: "1.6.0"),
         .package(url: "https://github.com/ryanfrancesconi/spfk-audio-base", from: "1.6.1"),
+        .package(url: "https://github.com/ryanfrancesconi/spfk-search", from: "1.5.1"),
         .package(url: "https://github.com/ryanfrancesconi/spfk-testing", from: "1.1.1"),
     ],
     targets: [
@@ -27,6 +28,7 @@ let package = Package(
                 .product(name: "SPFKBase", package: "spfk-base"),
                 .product(name: "SPFKVideo", package: "spfk-video"),
                 .product(name: "SPFKMatroska", package: "spfk-matroska"),
+                .product(name: "SPFKSearch", package: "spfk-search"),
             ]
         ),
         .testTarget(
