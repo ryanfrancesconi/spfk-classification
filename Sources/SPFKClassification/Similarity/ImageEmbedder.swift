@@ -72,7 +72,7 @@ public actor ImageEmbedder {
 }
 
 /// `MLModel` is not marked `Sendable`; its async prediction may be called concurrently (macOS 14).
-private struct LoadedModel: @unchecked Sendable {
+struct LoadedModel: @unchecked Sendable {
     let model: MLModel
 
     static func load(package: URL, configuration: MLModelConfiguration) async throws -> LoadedModel {
