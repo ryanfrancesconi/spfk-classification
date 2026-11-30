@@ -1,0 +1,93 @@
+// Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-classification
+
+import CoreGraphics
+import CoreML
+import Foundation
+import SPFKBase
+import SPFKSearch
+
+/// Embeds pictures with an image model read from a model folder, for similarity search.
+///
+/// The model is compiled and loaded on the first call and held after it. Calls may overlap.
+public actor ImageEmbedder {
+    public nonisolated let model: ImageEmbeddingModel
+    public nonisolated let folder: URL
+    private let computeUnits: MLComputeUnits
+    private var loading: Task<LoadedModel, Error>?
+
+    public init(model: ImageEmbeddingModel = .siglip2, folder: URL, computeUnits: MLComputeUnits = .all) {
+        self.model = model
+        self.folder = folder
+        self.computeUnits = computeUnits
+    }
+
+    /// `image`'s vector.
+    public func vector(for image: CGImage) async throws -> SimilarityVector {
+        let values = try ImageEmbeddingInput.tensorValues(of: image, for: model)
+        return try await vector(forTensor: values)
+    }
+
+    /// The vector of an input already normalized to `model`'s tensor, planar and red first.
+    func vector(forTensor values: [Float]) async throws -> SimilarityVector {
+        let input = try ImageEmbeddingInput.multiArray(values, for: model)
+        let provider = try MLDictionaryFeatureProvider(dictionary: [model.inputName: MLFeatureValue(multiArray: input)])
+        let loaded = try await loadedModel()
+
+        try Task.checkCancellation()
+        let output = try await loaded.prediction(from: provider)
+
+        guard let array = output.featureValue(for: model.outputName)?.multiArrayValue else {
+            throw ImageEmbeddingError.unexpectedOutput
+        }
+        let floats = try ImageEmbeddingInput.floats(of: array)
+        guard floats.count == model.dimension else { throw ImageEmbeddingError.unexpectedOutput }
+
+        return try SimilarityVector(floats)
+    }
+
+    /// Compiles and loads the model now, rather than on the first vector.
+    public func load() async throws {
+        _ = try await loadedModel()
+    }
+
+    private func loadedModel() async throws -> LoadedModel {
+        if let loading { return try await loading.value }
+
+        let package = model.packageURL(in: folder)
+        guard model.isInstalled(in: folder) else { throw ImageEmbeddingError.modelNotInstalled(folder) }
+
+        let configuration = MLModelConfiguration()
+        configuration.computeUnits = computeUnits
+
+        let task = Task { try await LoadedModel.load(package: package, configuration: configuration) }
+        loading = task
+
+        do {
+            return try await task.value
+        } catch {
+            loading = nil
+            throw error
+        }
+    }
+}
+
+/// `MLModel` is not marked `Sendable`; its async prediction may be called concurrently (macOS 14).
+private struct LoadedModel: @unchecked Sendable {
+    let model: MLModel
+
+    static func load(package: URL, configuration: MLModelConfiguration) async throws -> LoadedModel {
+        let compiled = try await CoreMLModelCompiler.compiledModel(for: package)
+
+        do {
+            return try await LoadedModel(model: MLModel.load(contentsOf: compiled, configuration: configuration))
+        } catch {
+            Log.error("Couldn't load \(compiled.lastPathComponent), compiling it again: \(error)")
+            let recompiled = try await CoreMLModelCompiler.recompiledModel(for: package)
+            return try await LoadedModel(model: MLModel.load(contentsOf: recompiled, configuration: configuration))
+        }
+    }
+
+    func prediction(from provider: MLFeatureProvider) async throws -> MLFeatureProvider {
+        try await model.prediction(from: provider)
+    }
+}
