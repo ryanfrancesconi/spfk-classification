@@ -60,7 +60,12 @@ enum ImageEmbeddingInput {
     /// `Float16` does not exist on Intel Macs.
     static func multiArray(_ values: [Float], for model: ImageEmbeddingModel) throws -> MLMultiArray {
         let side = model.inputSize
-        let array = try MLMultiArray(shape: [1, 3, side, side].map { NSNumber(value: $0) }, dataType: .float16)
+        return try multiArray(values, shape: [1, 3, side, side])
+    }
+
+    /// `values` as a 16-bit multi-array of `shape`.
+    static func multiArray(_ values: [Float], shape: [Int]) throws -> MLMultiArray {
+        let array = try MLMultiArray(shape: shape.map { NSNumber(value: $0) }, dataType: .float16)
         guard values.count == array.count else { throw ImageEmbeddingError.unexpectedOutput }
 
         try array.withUnsafeMutableBytes { pointer, _ in

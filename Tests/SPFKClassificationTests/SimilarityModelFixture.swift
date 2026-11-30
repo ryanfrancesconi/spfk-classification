@@ -15,13 +15,16 @@ import Testing
 /// (`TEST_RUNNER_SPFK_SIMILARITY_MODEL_FOLDER` through `xcodebuild`). Without a model there the
 /// model tests are skipped.
 enum SimilarityModelFixture {
-    static let folder: URL = {
+    static let folder = modelFolder(named: "siglip2-b16-1")
+
+    /// The override when it is set, else `name` in the shared folder.
+    static func modelFolder(named name: String) -> URL {
         if let path = ProcessInfo.processInfo.environment["SPFK_SIMILARITY_MODEL_FOLDER"] {
             return URL(fileURLWithPath: path, isDirectory: true)
         }
         return URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
-            .appendingPathComponent("Library/Application Support/Spongefork/Models/siglip2-b16-1", isDirectory: true)
-    }()
+            .appendingPathComponent("Library/Application Support/Spongefork/Models/\(name)", isDirectory: true)
+    }
 
     static var isInstalled: Bool { ImageEmbeddingModel.siglip2.isInstalled(in: folder) }
 

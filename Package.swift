@@ -25,6 +25,7 @@ let package = Package(
         .target(
             name: "SPFKClassification",
             dependencies: [
+                .product(name: "SPFKAudioBase", package: "spfk-audio-base"),
                 .product(name: "SPFKBase", package: "spfk-base"),
                 .product(name: "SPFKVideo", package: "spfk-video"),
                 .product(name: "SPFKMatroska", package: "spfk-matroska"),
@@ -39,7 +40,10 @@ let package = Package(
                 .product(name: "SPFKSearch", package: "spfk-search"),
                 .product(name: "SPFKTesting", package: "spfk-testing"),
             ],
-            resources: [.copy("Resources/SigLIP2TextFixtures.json")]
+            resources: [
+                .copy("Resources/SigLIP2TextFixtures.json"),
+                .copy("Resources/CLAPAudioFixtureVectors.f32"),
+            ]
         ),
     ]
 )
