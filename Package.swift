@@ -44,6 +44,7 @@ let package = Package(
                 .copy("Resources/SigLIP2TextFixtures.json"),
                 .copy("Resources/CLAPTextFixtures.json"),
                 .copy("Resources/CLAPAudioFixtureVectors.f32"),
+                .copy("Resources/ContentKeywordFixtures.json"),
             ]
         ),
     ]

@@ -19,6 +19,11 @@ public struct ImageEmbeddingModel: Sendable, Hashable {
 
     public let dimension: Int
 
+    /// The trained calibration of a cosine to a logit, `logitScale × cosine + logitBias`:
+    /// `exp(logit_scale)` and `logit_bias` of the checkpoint.
+    public let logitScale: Float
+    public let logitBias: Float
+
     let inputName: String
     let outputName: String
 
@@ -30,9 +35,17 @@ public struct ImageEmbeddingModel: Sendable, Hashable {
         mean: [0.5, 0.5, 0.5],
         deviation: [0.5, 0.5, 0.5],
         dimension: 768,
+        logitScale: 112.6689,
+        logitBias: -16.771725,
         inputName: "pixel_values",
         outputName: "embedding"
     )
+
+    /// The rule Detect Keywords applies to this model's words: the default floor and limit on its
+    /// calibrated logit.
+    public var contentKeywordRule: ContentKeywordRule {
+        ContentKeywordRule(scale: logitScale, bias: logitBias)
+    }
 
     /// The package inside `folder`.
     public func packageURL(in folder: URL) -> URL {
