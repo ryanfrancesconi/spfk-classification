@@ -85,7 +85,7 @@ public enum KeywordDetection {
         ) else {
             throw NSError(description: "Failed to classify \(url.lastPathComponent)")
         }
-        return withoutVague(classifications.map(\.identifier))
+        return writtenIdentifiers(classifications.map(\.identifier))
     }
 
     private static func frameIdentifiers(url: URL, options: KeywordDetectionOptions) async throws -> [String] {
@@ -96,11 +96,14 @@ public enum KeywordDetection {
         ) else {
             throw NSError(description: "Failed to classify the frames of \(url.lastPathComponent)")
         }
-        return withoutVague(classifications.map(\.identifier))
+        return writtenIdentifiers(classifications.map(\.identifier))
     }
 
-    private static func withoutVague(_ identifiers: [String]) -> [String] {
-        identifiers.filter { !ImageClassification.vagueIdentifiers.contains($0) }
+    /// Vision's identifiers less the vague ones, with the renamed ones under their new word.
+    private static func writtenIdentifiers(_ identifiers: [String]) -> [String] {
+        identifiers
+            .filter { !ImageClassification.vagueIdentifiers.contains($0) }
+            .map { ImageClassification.renamedIdentifiers[$0] ?? $0 }
     }
 
     /// Sound first, then frames, run one after the other.

@@ -16,6 +16,10 @@ public enum ImageClassification {
     /// Vision identifiers too vague to be useful keywords. ``KeywordDetection`` leaves them out.
     public static let vagueIdentifiers: Set<String> = ["structure", "land", "adult"]
 
+    /// Vision identifiers ``KeywordDetection`` writes under another word. Vision's "cloudy" fires
+    /// on a sky with clouds rather than on overcast.
+    public static let renamedIdentifiers: [String: String] = ["cloudy": "clouds"]
+
     /// The identifiers Vision's built-in classifier can currently produce.
     public static func knownClassifications() throws -> [String] {
         try VNClassifyImageRequest().supportedIdentifiers()
