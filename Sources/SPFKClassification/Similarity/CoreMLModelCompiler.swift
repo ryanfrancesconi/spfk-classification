@@ -6,6 +6,10 @@ import SPFKBase
 
 /// Compiles a downloaded `.mlpackage` once, beside itself, for every app that shares the folder.
 public enum CoreMLModelCompiler {
+    /// How old a staging folder must be before a compile removes it; younger ones may be another
+    /// app's compile in progress.
+    static let leftoverAge: TimeInterval = 24 * 60 * 60
+
     /// `<name>.mlmodelc` beside `packageURL`, compiled on first use.
     ///
     /// The compiled model is built under a temporary name in the same folder and renamed into
@@ -32,6 +36,8 @@ public enum CoreMLModelCompiler {
     }
 
     private static func compile(_ packageURL: URL, to destination: URL) async throws -> URL {
+        removeLeftovers(of: destination)
+
         let compiled = try await MLModel.compileModel(at: packageURL)
         let staging = destination.deletingLastPathComponent()
             .appendingPathComponent(".\(destination.lastPathComponent)-\(UUID().uuidString)", isDirectory: true)
@@ -55,5 +61,33 @@ public enum CoreMLModelCompiler {
             // Another process renamed its copy first.
         }
         return destination
+    }
+
+    /// Removes `.<compiled name>-…` staging folders an interrupted compile left beside
+    /// `destination`, once they are ``leftoverAge`` old.
+    private static func removeLeftovers(of destination: URL) {
+        let fileManager = FileManager.default
+        let folder = destination.deletingLastPathComponent()
+        let prefix = ".\(destination.lastPathComponent)-"
+        let entries: [URL]
+
+        do {
+            entries = try fileManager.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.creationDateKey])
+        } catch {
+            Log.error("Couldn't list \(folder.path): \(error)")
+            return
+        }
+
+        let cutoff = Date(timeIntervalSinceNow: -leftoverAge)
+
+        for url in entries where url.lastPathComponent.hasPrefix(prefix) {
+            do {
+                guard let created = try url.resourceValues(forKeys: [.creationDateKey]).creationDate,
+                      created < cutoff else { continue }
+                try fileManager.removeItem(at: url)
+            } catch {
+                Log.error("Couldn't remove \(url.path): \(error)")
+            }
+        }
     }
 }

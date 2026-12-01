@@ -48,6 +48,24 @@ final class CoreMLModelCompilerTests: BinTestCase {
         #expect(created != nil && created == createdAgain)
     }
 
+    /// Staging folders an interrupted compile left behind are removed once a day old.
+    @Test func aCompileSweepsOnlyOldStagingFolders() async throws {
+        let package = try copiedPackage()
+        let compiled = CoreMLModelCompiler.compiledURL(for: package)
+        let old = ".\(compiled.lastPathComponent)-OLD"
+        let fresh = ".\(compiled.lastPathComponent)-NEW"
+
+        for (name, age) in [(old, CoreMLModelCompiler.leftoverAge + 3_600), (fresh, 60)] {
+            let url = bin.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+            try FileManager.default.setAttributes([.creationDate: Date(timeIntervalSinceNow: -age)], ofItemAtPath: url.path)
+        }
+
+        _ = try await CoreMLModelCompiler.compiledModel(for: package)
+
+        #expect(try entries() == [package.lastPathComponent, compiled.lastPathComponent, fresh])
+    }
+
     @Test func aDamagedCompiledModelIsCompiledAgain() async throws {
         let package = try copiedPackage()
         let compiled = CoreMLModelCompiler.compiledURL(for: package)
