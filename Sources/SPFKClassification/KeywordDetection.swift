@@ -3,6 +3,7 @@
 import Foundation
 import ImageIO
 import SPFKBase
+import SPFKSearch
 import UniformTypeIdentifiers
 
 /// What ``KeywordDetection`` classifies a file as.
@@ -22,17 +23,22 @@ public enum KeywordDetection {
     ///
     /// A `.video` throws only when both halves fail, so a soundtrack that cannot be opened or a
     /// file with no audio stream still yields the frames' keywords.
+    ///
+    /// - Parameter content: adds its words to Vision's for an `.image`. A source that throws is
+    ///   logged, and the file keeps Vision's words.
     public static func detect(
         url: URL,
         source: KeywordDetectionSource,
         existingKeywords: [String],
-        options: KeywordDetectionOptions
+        options: KeywordDetectionOptions,
+        content: (any ContentKeywordSource)? = nil
     ) async throws -> [String] {
         let identifiers: [String] = switch source {
         case .audio:
             try await soundIdentifiers(url: url, options: options)
         case .image:
             try await imageIdentifiers(url: url, options: options)
+                + contentWords(url: url, content: content)
         case .video:
             try await videoIdentifiers(url: url, options: options)
         }
@@ -97,6 +103,19 @@ public enum KeywordDetection {
             throw NSError(description: "Failed to classify the frames of \(url.lastPathComponent)")
         }
         return writtenIdentifiers(classifications.map(\.identifier))
+    }
+
+    private static func contentWords(url: URL, content: (any ContentKeywordSource)?) async throws -> [String] {
+        guard let content else { return [] }
+
+        do {
+            return try await content.keywords(for: url)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            Log.error("Couldn't describe \(url.lastPathComponent) by its content:", error)
+            return []
+        }
     }
 
     /// Vision's identifiers less the vague ones, with the renamed ones under their new word.
