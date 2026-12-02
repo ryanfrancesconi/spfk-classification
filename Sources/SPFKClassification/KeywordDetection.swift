@@ -19,7 +19,8 @@ public enum KeywordDetectionSource: Sendable {
 /// Detects keywords for one file. Batch iteration belongs to each product's processor.
 public enum KeywordDetection {
     /// The file's keywords: merged with or replacing `existingKeywords` per `options.assignment`,
-    /// then organized.
+    /// then organized. Throws ``KeywordDetectionError/noKeywordsDetected`` rather than return an
+    /// empty list, so a caller never writes one over the file's keywords.
     ///
     /// A `.video` throws only when both halves fail, so a soundtrack that cannot be opened or a
     /// file with no audio stream still yields the frames' keywords.
@@ -46,7 +47,10 @@ public enum KeywordDetection {
 
         try Task.checkCancellation()
 
-        return assemble(identifiers: identifiers, existingKeywords: existingKeywords, options: options)
+        let keywords = assemble(identifiers: identifiers, existingKeywords: existingKeywords, options: options)
+        guard keywords.isNotEmpty else { throw KeywordDetectionError.noKeywordsDetected }
+
+        return keywords
     }
 
     /// Whether ``detect(url:source:existingKeywords:options:)`` can read the file, from its

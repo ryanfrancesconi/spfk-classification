@@ -125,6 +125,43 @@ struct KeywordDetectionTests {
         #expect(!keywords.isEmpty)
     }
 
+    /// An empty list written under Replace would clear the file's keywords.
+    @Test func nothingAboveTheConfidenceThrowsRatherThanReturnEmpty() async throws {
+        await #expect(throws: KeywordDetectionError.noKeywordsDetected) {
+            _ = try await KeywordDetection.detect(
+                url: TestBundleResources.shared.songbird,
+                source: .image,
+                existingKeywords: ["Holiday"],
+                options: KeywordDetectionOptions(imageConfidence: 1.01, assignment: .replace)
+            )
+        }
+    }
+
+    @Test func everyWordExcludedThrows() async throws {
+        let url = TestBundleResources.shared.tabla_wav
+        let found = try await KeywordDetection.detect(url: url, source: .audio, existingKeywords: [], options: .default)
+
+        await #expect(throws: KeywordDetectionError.noKeywordsDetected) {
+            _ = try await KeywordDetection.detect(
+                url: url,
+                source: .audio,
+                existingKeywords: [],
+                options: KeywordDetectionOptions(assignment: .replace, excludedKeywords: found)
+            )
+        }
+    }
+
+    @Test func mergeWithNothingDetectedReturnsTheExistingKeywords() async throws {
+        let keywords = try await KeywordDetection.detect(
+            url: TestBundleResources.shared.songbird,
+            source: .image,
+            existingKeywords: ["Holiday"],
+            options: KeywordDetectionOptions(imageConfidence: 1.01, assignment: .merge)
+        )
+
+        #expect(keywords == ["Holiday"])
+    }
+
     @Test func videoNothingCanReadThrows() async throws {
         await #expect(throws: (any Error).self) {
             _ = try await KeywordDetection.detect(
