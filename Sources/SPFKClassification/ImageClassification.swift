@@ -13,9 +13,6 @@ public enum ImageClassification {
     /// sound classifier's default does not transfer, the two being calibrated independently.
     public static let defaultConfidence: Double = 0.3
 
-    /// Vision identifiers too vague to be useful keywords. ``KeywordDetection`` leaves them out.
-    public static let vagueIdentifiers: Set<String> = ["structure", "land", "adult"]
-
     /// Vision identifiers ``KeywordDetection`` writes under another word. Vision's "cloudy" fires
     /// on a sky with clouds rather than on overcast.
     public static let renamedIdentifiers: [String: String] = ["cloudy": "clouds"]

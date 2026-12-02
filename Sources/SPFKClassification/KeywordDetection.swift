@@ -24,8 +24,9 @@ public enum KeywordDetection {
     /// A `.video` throws only when both halves fail, so a soundtrack that cannot be opened or a
     /// file with no audio stream still yields the frames' keywords.
     ///
-    /// - Parameter content: adds its words to Vision's for an `.image`. A source that throws is
-    ///   logged, and the file keeps Vision's words.
+    /// - Parameter content: adds its words to Vision's for an `.image` while
+    ///   `options.contentKeywordFloor` is set. A source that throws is logged, and the file keeps
+    ///   Vision's words.
     public static func detect(
         url: URL,
         source: KeywordDetectionSource,
@@ -38,7 +39,7 @@ public enum KeywordDetection {
             try await soundIdentifiers(url: url, options: options)
         case .image:
             try await imageIdentifiers(url: url, options: options)
-                + contentWords(url: url, content: content)
+                + contentWords(url: url, content: options.contentKeywordFloor == nil ? nil : content)
         case .video:
             try await videoIdentifiers(url: url, options: options)
         }
@@ -65,13 +66,24 @@ public enum KeywordDetection {
         existingKeywords: [String],
         options: KeywordDetectionOptions
     ) -> [String] {
-        var allKeywords = identifiers
+        var allKeywords = kept(identifiers, options: options)
 
         if options.assignment == .merge {
             allKeywords += existingKeywords
         }
 
         return options.organize.organize(allKeywords)
+    }
+
+    /// `identifiers` less the excluded words, each compared as `options.organize` would store it.
+    private static func kept(_ identifiers: [String], options: KeywordDetectionOptions) -> [String] {
+        let organize = options.organize
+        let excluded = Set(organize.organize(options.excludedKeywords).map { $0.lowercased() })
+        guard excluded.isNotEmpty else { return identifiers }
+
+        return identifiers.filter { identifier in
+            organize.organize([identifier]).first.map { !excluded.contains($0.lowercased()) } ?? false
+        }
     }
 
     // MARK: - Sources
@@ -118,11 +130,9 @@ public enum KeywordDetection {
         }
     }
 
-    /// Vision's identifiers less the vague ones, with the renamed ones under their new word.
+    /// Vision's identifiers, the renamed ones under their new word.
     private static func writtenIdentifiers(_ identifiers: [String]) -> [String] {
-        identifiers
-            .filter { !ImageClassification.vagueIdentifiers.contains($0) }
-            .map { ImageClassification.renamedIdentifiers[$0] ?? $0 }
+        identifiers.map { ImageClassification.renamedIdentifiers[$0] ?? $0 }
     }
 
     /// Sound first, then frames, run one after the other.

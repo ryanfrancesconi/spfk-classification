@@ -31,7 +31,8 @@ struct VagueIdentifierTests {
     @Test func imageDetectionKeepsEveryOtherLabel() async throws {
         let url = TestBundleResources.shared.sharksandwich
         let options = KeywordDetectionOptions(imageConfidence: confidence, assignment: .replace)
-        let others = try await visionIdentifiers(url).filter { !ImageClassification.vagueIdentifiers.contains($0) }
+        let vague = Set(KeywordDetectionOptions.default.excludedKeywords.map { $0.lowercased() })
+        let others = try await visionIdentifiers(url).filter { !vague.contains($0) }
 
         let keywords = try await KeywordDetection.detect(url: url, source: .image, existingKeywords: [], options: options)
 

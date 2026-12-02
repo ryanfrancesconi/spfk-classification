@@ -77,6 +77,21 @@ struct ContentKeywordDetectionTests {
         #expect(keywords.isNotEmpty)
     }
 
+    @Test func noFloorNeverConsultsTheSource() async throws {
+        let url = try CloudySkyFixture.write()
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let vision = try await detect(url, content: nil)
+        let source = WordSource(words: ["mountain"])
+
+        var off = options
+        off.contentKeywordFloor = nil
+        let keywords = try await KeywordDetection.detect(url: url, source: .image, existingKeywords: [], options: off, content: source)
+
+        #expect(source.calls == 0)
+        #expect(keywords == vision)
+    }
+
     @Test func aVideoNeverConsultsTheSource() async throws {
         let imageURL = try CloudySkyFixture.write()
         defer { try? FileManager.default.removeItem(at: imageURL) }
