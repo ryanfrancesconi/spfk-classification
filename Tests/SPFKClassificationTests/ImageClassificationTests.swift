@@ -89,7 +89,7 @@ final class ImageClassificationTests: TestCaseModel {
     }
 
     /// More classifications at once than there are cores. Ungated, this many hang with none complete.
-    @Test func moreClassificationsThanCoresAllFinish() async throws {
+    @Test(.tags(.exclusive)) func moreClassificationsThanCoresAllFinish() async throws {
         let count = ProcessInfo.processInfo.activeProcessorCount + 2
 
         let finished = try await withThrowingTaskGroup(of: Bool.self) { group in
