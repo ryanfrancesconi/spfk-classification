@@ -76,10 +76,14 @@ struct LoadedModel: @unchecked Sendable {
     let model: MLModel
 
     static func load(package: URL, configuration: MLModelConfiguration) async throws -> LoadedModel {
+        var trace = PhaseTrace("MODELTRACE")
         let compiled = try await CoreMLModelCompiler.compiledModel(for: package)
+        trace.mark("compiled \(package.lastPathComponent)")
 
         do {
-            return try await LoadedModel(model: MLModel.load(contentsOf: compiled, configuration: configuration))
+            let loaded = try await LoadedModel(model: MLModel.load(contentsOf: compiled, configuration: configuration))
+            trace.mark("loaded \(package.lastPathComponent)")
+            return loaded
         } catch {
             Log.error("Couldn't load \(compiled.lastPathComponent), compiling it again: \(error)")
             let recompiled = try await CoreMLModelCompiler.recompiledModel(for: package)
