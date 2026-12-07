@@ -9,7 +9,7 @@ import Testing
 @testable import SPFKClassification
 
 /// The Swift spectrogram and the converted audio half reproduce PyTorch's audio vectors.
-@Suite(.tags(.file), .serialized, .enabled(if: CLAPAudioFixture.isInstalled, "no CLAP audio model installed"))
+@Suite(.tags(.file, .exclusive), .serialized, .enabled(if: CLAPAudioFixture.isInstalled, "no CLAP audio model installed"))
 final class AudioEmbedderTests {
     @Test func referencesWereRead() {
         #expect(CLAPAudioFixture.sounds.count == 2)
