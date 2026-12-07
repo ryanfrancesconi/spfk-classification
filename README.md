@@ -19,6 +19,14 @@ own tokenizers and input preparation reproduced in Swift.
 - Video classification by sampling still frames, keeping the highest confidence per identifier
 - Keyword cleanup: letter case, underscores, duplicates and sorting (`OrganizeKeywordsOptions`)
 
+## Concurrency
+
+Swift 6 language mode with strict concurrency checking. Vision's `perform` blocks its thread, so
+each image or frame classification waits for a `BlockingCallLimiter` slot. Cancelling the calling
+task cancels a sound analysis in progress and throws `CancellationError`; image, video and embedding
+work checks for cancellation between steps. The embedders are actors that load their model on first
+use or on `load()`, and share that one load across overlapping calls.
+
 ## Notes
 
 - Video sampling has no cap on frame count. Each sampled frame is a full classification.
