@@ -71,7 +71,9 @@ public actor ImageEmbedder {
     }
 }
 
-/// `MLModel` is not marked `Sendable`; its async prediction may be called concurrently (macOS 14).
+/// `MLModel` is not marked `Sendable`, but its async prediction is thread safe and may run concurrently on one
+/// instance (WWDC23 "Improve Core ML integration with async prediction",
+/// https://developer.apple.com/videos/play/wwdc2023/10049/). The synchronous prediction is not: call only the async one.
 struct LoadedModel: @unchecked Sendable {
     let model: MLModel
 
