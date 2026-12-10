@@ -92,4 +92,38 @@ final class SoundClassificationTests: TestCaseModel {
             #expect(results[i].confidence >= results[i + 1].confidence)
         }
     }
+
+    /// Windows are aggregated per identifier, keeping only the most confident one.
+    @Test func eachIdentifierAppearsOnce() async throws {
+        let results = try await SoundClassification.analyze(
+            url: TestBundleResources.shared.tabla_wav,
+            minimumConfidence: 0.1
+        ) ?? []
+
+        let identifiers = results.map(\.identifier)
+
+        #expect(identifiers.isNotEmpty)
+        #expect(Set(identifiers).count == identifiers.count)
+    }
+
+    @Test func concurrentAnalysesAgreeWithASingleOne() async throws {
+        let url = TestBundleResources.shared.tabla_wav
+
+        let expected = try await Self.identifierSet(url: url)
+
+        let sets = try await withThrowingTaskGroup(of: Set<String>.self) { group in
+            for _ in 0 ..< 4 {
+                group.addTask { try await Self.identifierSet(url: url) }
+            }
+            return try await group.reduce(into: []) { $0.append($1) }
+        }
+
+        #expect(sets.count == 4)
+        #expect(sets.allSatisfy { $0 == expected })
+    }
+
+    private static func identifierSet(url: URL) async throws -> Set<String> {
+        let results = try await SoundClassification.analyze(url: url, minimumConfidence: 0.1) ?? []
+        return Set(results.map(\.identifier))
+    }
 }
