@@ -1,6 +1,7 @@
 import Foundation
 import SPFKBase
 @testable import SPFKClassification
+import SPFKBaseTesting
 import SPFKTesting
 import Testing
 import Vision

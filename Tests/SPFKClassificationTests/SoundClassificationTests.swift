@@ -2,6 +2,7 @@ import Foundation
 import SPFKAudioBase
 import SPFKBase
 @testable import SPFKClassification
+import SPFKBaseTesting
 import SoundAnalysis
 import SPFKTesting
 import Testing

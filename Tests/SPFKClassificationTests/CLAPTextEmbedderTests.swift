@@ -2,6 +2,7 @@
 
 import Foundation
 import SPFKBase
+import SPFKBaseTesting
 import SPFKSearch
 import SPFKTesting
 import Testing

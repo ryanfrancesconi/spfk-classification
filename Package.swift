@@ -39,6 +39,7 @@ let package = Package(
                 .product(name: "SPFKAudioBase", package: "spfk-audio-base"),
                 .product(name: "SPFKSearch", package: "spfk-search"),
                 .product(name: "SPFKTesting", package: "spfk-testing"),
+                .product(name: "SPFKBaseTesting", package: "spfk-base"),
             ],
             resources: [
                 .copy("Resources/SigLIP2TextFixtures.json"),
