@@ -37,8 +37,9 @@ public enum ImageClassification {
     ) async throws -> [VNClassificationObservation]? {
         try Task.checkCancellation()
 
-        let handler = VNImageRequestHandler(url: url, options: [:])
-        return try await classify(with: handler, minimumConfidence: minimumConfidence)
+        return try await classify(minimumConfidence: minimumConfidence) {
+            VNImageRequestHandler(url: url, options: [:])
+        }
     }
 
     /// Classifies an in-memory image using Vision's built-in image classifier.
@@ -57,27 +58,24 @@ public enum ImageClassification {
     ) async throws -> [VNClassificationObservation]? {
         try Task.checkCancellation()
 
-        let handler = VNImageRequestHandler(cgImage: cgImage, options: [:])
-        return try await classify(with: handler, minimumConfidence: minimumConfidence)
+        return try await classify(minimumConfidence: minimumConfidence) {
+            VNImageRequestHandler(cgImage: cgImage, options: [:])
+        }
     }
 
     /// Waits for a ``BlockingCallLimiter`` slot, since `perform` blocks its thread.
     private static func classify(
-        with handler: VNImageRequestHandler,
-        minimumConfidence: Double
+        minimumConfidence: Double,
+        handler makeHandler: @Sendable () -> VNImageRequestHandler
     ) async throws -> [VNClassificationObservation]? {
-        let request = VNClassifyImageRequest()
-
         try await BlockingCallLimiter.shared.run {
             try Task.checkCancellation()
-            try handler.perform([request])
-        }
 
-        guard let results = request.results else {
-            return nil
-        }
+            let request = VNClassifyImageRequest()
+            try makeHandler().perform([request])
 
-        return results.filter { $0.confidence >= Float(minimumConfidence) }
+            return request.results?.filter { $0.confidence >= Float(minimumConfidence) }
+        }
     }
 
     /// Classifies the image at `url` using a caller-supplied Core ML image-classification
@@ -96,29 +94,24 @@ public enum ImageClassification {
     /// - Throws: If `mlModel` isn't a supported Vision model, the image can't be loaded/decoded,
     ///   or the request otherwise fails.
     public static func analyze(
-        using mlModel: MLModel,
+        using mlModel: sending MLModel,
         url: URL,
         minimumConfidence: Double = defaultConfidence
     ) async throws -> [VNClassificationObservation]? {
         try Task.checkCancellation()
 
-        let coreMLModel = try VNCoreMLModel(for: mlModel)
-        let request = VNCoreMLRequest(model: coreMLModel)
+        let handedOff = HandedOffModel(model: mlModel)
 
-        let handler = VNImageRequestHandler(url: url, options: [:])
-
-        try await BlockingCallLimiter.shared.run {
+        return try await BlockingCallLimiter.shared.run {
             try Task.checkCancellation()
-            try handler.perform([request])
-        }
 
-        guard let results = request.results else {
-            return nil
-        }
+            let request = try VNCoreMLRequest(model: VNCoreMLModel(for: handedOff.model))
+            try VNImageRequestHandler(url: url, options: [:]).perform([request])
 
-        return results
-            .compactMap { $0 as? VNClassificationObservation }
-            .filter { $0.confidence >= Float(minimumConfidence) }
+            return request.results?
+                .compactMap { $0 as? VNClassificationObservation }
+                .filter { $0.confidence >= Float(minimumConfidence) }
+        }
     }
 
     /// How `analyzeVideo` chooses which timestamps to sample from a video's duration.
@@ -225,4 +218,10 @@ public enum ImageClassification {
 
 public enum ImageClassificationError: Error {
     case invalidSamplingStep(TimeInterval)
+}
+
+/// `@unchecked Sendable`: single-owner handoff. ``ImageClassification/analyze(using:url:minimumConfidence:)``
+/// takes the model as `sending`, and only its one admitted body touches it.
+private struct HandedOffModel: @unchecked Sendable {
+    let model: MLModel
 }
