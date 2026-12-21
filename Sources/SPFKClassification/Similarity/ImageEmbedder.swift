@@ -23,8 +23,12 @@ public actor ImageEmbedder {
 
     /// `image`'s vector.
     public func vector(for image: CGImage) async throws -> SimilarityVector {
+        var trace = PhaseTrace("SIMILARITYTRACE")
         let values = try ImageEmbeddingInput.tensorValues(of: image, for: model)
-        return try await vector(forTensor: values)
+        trace.mark("tensor")
+        let vector = try await vector(forTensor: values)
+        trace.mark("predicted")
+        return vector
     }
 
     /// The vector of an input already normalized to `model`'s tensor, planar and red first.
