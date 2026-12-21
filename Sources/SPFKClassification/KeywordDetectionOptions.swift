@@ -8,6 +8,9 @@ public struct KeywordDetectionOptions: Sendable, Equatable {
     /// The image classifier's cutoff, range 0...1: images, and a video's frames.
     public var imageConfidence: Double
 
+    /// How a photo is read for the image classifier.
+    public var imageQuality: KeywordDetectionQuality
+
     /// The sound classifier's cutoff, range 0...1: audio, and a video's soundtrack.
     public var soundConfidence: Double
 
@@ -34,6 +37,7 @@ public struct KeywordDetectionOptions: Sendable, Equatable {
 
     public init(
         imageConfidence: Double = ImageClassification.defaultConfidence,
+        imageQuality: KeywordDetectionQuality = .fast,
         soundConfidence: Double = SoundClassification.defaultConfidence,
         assignment: KeywordAssignment = .merge,
         organize: OrganizeKeywordsOptions = .default,
@@ -42,6 +46,7 @@ public struct KeywordDetectionOptions: Sendable, Equatable {
         contentKeywordFloor: Float? = ContentKeywordRule.defaultFloor
     ) {
         self.imageConfidence = imageConfidence
+        self.imageQuality = imageQuality
         self.soundConfidence = soundConfidence
         self.assignment = assignment
         self.organize = organize

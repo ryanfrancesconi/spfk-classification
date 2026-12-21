@@ -102,7 +102,8 @@ public enum KeywordDetection {
     private static func imageIdentifiers(url: URL, options: KeywordDetectionOptions) async throws -> [String] {
         guard let classifications = try await ImageClassification.analyze(
             url: url,
-            minimumConfidence: options.imageConfidence
+            minimumConfidence: options.imageConfidence,
+            quality: options.imageQuality
         ) else {
             throw NSError(description: "Failed to classify \(url.lastPathComponent)")
         }

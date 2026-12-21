@@ -28,17 +28,24 @@ public enum ImageClassification {
     /// - Parameters:
     ///   - url: Location of the image to classify. Any format supported by ImageIO.
     ///   - minimumConfidence: Classifications below this confidence are excluded from the result.
+    ///   - quality: ``KeywordDetectionQuality/fast`` reads a HEIC from its embedded preview.
     /// - Returns: The image's classifications at or above `minimumConfidence`, or `nil` if
     ///   Vision produced no result set at all.
     /// - Throws: If the image cannot be loaded/decoded, or the request otherwise fails.
     public static func analyze(
         url: URL,
-        minimumConfidence: Double = defaultConfidence
+        minimumConfidence: Double = defaultConfidence,
+        quality: KeywordDetectionQuality = .detailed
     ) async throws -> [VNClassificationObservation]? {
         try Task.checkCancellation()
 
+        let readsPreview = readsPreview(of: url, at: quality)
+
         return try await classify(minimumConfidence: minimumConfidence, name: url.lastPathComponent) {
-            VNImageRequestHandler(url: url, options: [:])
+            if readsPreview, let preview = preview(of: url) {
+                return VNImageRequestHandler(cgImage: preview, options: [:])
+            }
+            return VNImageRequestHandler(url: url, options: [:])
         }
     }
 

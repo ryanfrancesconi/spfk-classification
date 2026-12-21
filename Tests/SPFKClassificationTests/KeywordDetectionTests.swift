@@ -30,6 +30,32 @@ struct KeywordDetectionTests {
         #expect(keywords.contains("Tabla"))
     }
 
+    /// A JPEG's preview loses about half of Vision's words, so Fast reads only HEIC and HEIF from one.
+    @Test func onlyHEIFIsReadFromItsPreviewAndOnlyWhenFast() {
+        for name in ["a.heic", "a.HEIC", "a.heif"] {
+            let url = URL(fileURLWithPath: "/tmp/" + name)
+            #expect(ImageClassification.readsPreview(of: url, at: .fast), "\(name)")
+            #expect(ImageClassification.readsPreview(of: url, at: .detailed) == false, "\(name)")
+        }
+        for name in ["a.jpg", "a.png", "a.tif", "a"] {
+            #expect(ImageClassification.readsPreview(of: URL(fileURLWithPath: "/tmp/" + name), at: .fast) == false, "\(name)")
+        }
+    }
+
+    @Test func aHEICReadFromItsPreviewGetsKeywords() async throws {
+        let url = TestBundleResources.shared.sharksandwich_heic
+        #expect(ImageClassification.preview(of: url) != nil)
+
+        let keywords = try await KeywordDetection.detect(
+            url: url,
+            source: .image,
+            existingKeywords: [],
+            options: KeywordDetectionOptions(imageQuality: .fast)
+        )
+
+        #expect(keywords.isNotEmpty)
+    }
+
     @Test func imageMergesWithExisting() async throws {
         let keywords = try await KeywordDetection.detect(
             url: TestBundleResources.shared.songbird,
