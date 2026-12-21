@@ -15,7 +15,8 @@ extension ImageEmbedder {
     ///
     /// - Throws: ``ImageEmbeddingError/noFrames(_:)`` when no reader finds a video track with a
     ///   duration, or no frame decodes.
-    public func videoVector(url: URL, maximumPixelSize: Int) async throws -> SimilarityVector {
+    @concurrent
+    public nonisolated func videoVector(url: URL, maximumPixelSize: Int) async throws -> SimilarityVector {
         guard let duration = await VideoTrackReader.readAnyContainer(from: url).videoTrack?.duration,
               duration.isFinite, duration > 0
         else { throw ImageEmbeddingError.noFrames(url) }

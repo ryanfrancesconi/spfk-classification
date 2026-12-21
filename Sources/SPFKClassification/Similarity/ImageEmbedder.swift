@@ -8,7 +8,8 @@ import SPFKSearch
 
 /// Embeds pictures with an image model read from a model folder, for similarity search.
 ///
-/// The model is compiled and loaded on the first call and held after it. Calls may overlap.
+/// The model is compiled and loaded on the first call and held after it. Calls may overlap, and
+/// only the model's loading is on the actor.
 public actor ImageEmbedder {
     public nonisolated let model: ImageEmbeddingModel
     public nonisolated let folder: URL
@@ -22,7 +23,8 @@ public actor ImageEmbedder {
     }
 
     /// `image`'s vector.
-    public func vector(for image: CGImage) async throws -> SimilarityVector {
+    @concurrent
+    public nonisolated func vector(for image: CGImage) async throws -> SimilarityVector {
         var trace = PhaseTrace("SIMILARITYTRACE")
         let values = try ImageEmbeddingInput.tensorValues(of: image, for: model)
         trace.mark("tensor")
@@ -32,7 +34,8 @@ public actor ImageEmbedder {
     }
 
     /// The vector of an input already normalized to `model`'s tensor, planar and red first.
-    func vector(forTensor values: [Float]) async throws -> SimilarityVector {
+    @concurrent
+    nonisolated func vector(forTensor values: [Float]) async throws -> SimilarityVector {
         let input = try ImageEmbeddingInput.multiArray(values, for: model)
         let provider = try MLDictionaryFeatureProvider(dictionary: [model.inputName: MLFeatureValue(multiArray: input)])
         let loaded = try await loadedModel()
