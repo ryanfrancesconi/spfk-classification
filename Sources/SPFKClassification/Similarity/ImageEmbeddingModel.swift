@@ -47,6 +47,17 @@ public struct ImageEmbeddingModel: Sendable, Hashable {
         ContentKeywordRule(scale: logitScale, bias: logitBias)
     }
 
+    /// The least cosine a typed search's content match keeps: the calibrated logit -6. Rated blind on
+    /// a 55,000-photo library, 31 of the 32 matches below it were wrong.
+    public var typedSearchFloor: Float {
+        cosine(atLogit: -6)
+    }
+
+    /// The cosine whose calibrated logit is `logit`.
+    public func cosine(atLogit logit: Float) -> Float {
+        (logit - logitBias) / logitScale
+    }
+
     /// The package inside `folder`.
     public func packageURL(in folder: URL) -> URL {
         folder.appendingPathComponent(packageName + ".mlpackage", isDirectory: true)
