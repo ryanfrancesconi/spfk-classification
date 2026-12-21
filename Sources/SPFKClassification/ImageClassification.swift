@@ -37,7 +37,7 @@ public enum ImageClassification {
     ) async throws -> [VNClassificationObservation]? {
         try Task.checkCancellation()
 
-        return try await classify(minimumConfidence: minimumConfidence) {
+        return try await classify(minimumConfidence: minimumConfidence, name: url.lastPathComponent) {
             VNImageRequestHandler(url: url, options: [:])
         }
     }
@@ -58,7 +58,7 @@ public enum ImageClassification {
     ) async throws -> [VNClassificationObservation]? {
         try Task.checkCancellation()
 
-        return try await classify(minimumConfidence: minimumConfidence) {
+        return try await classify(minimumConfidence: minimumConfidence, name: "\(cgImage.width)x\(cgImage.height) image") {
             VNImageRequestHandler(cgImage: cgImage, options: [:])
         }
     }
@@ -66,13 +66,16 @@ public enum ImageClassification {
     /// Waits for a ``BlockingCallLimiter`` slot, since `perform` blocks its thread.
     private static func classify(
         minimumConfidence: Double,
+        name: String,
         handler makeHandler: @Sendable () -> VNImageRequestHandler
     ) async throws -> [VNClassificationObservation]? {
         try await BlockingCallLimiter.shared.run {
             try Task.checkCancellation()
 
+            var trace = PhaseTrace("SIMILARITYTRACE")
             let request = VNClassifyImageRequest()
             try makeHandler().perform([request])
+            trace.mark("vision performed \(name)")
 
             return request.results?.filter { $0.confidence >= Float(minimumConfidence) }
         }

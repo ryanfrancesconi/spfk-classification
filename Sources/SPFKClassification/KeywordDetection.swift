@@ -39,8 +39,7 @@ public enum KeywordDetection {
         case .audio:
             try await soundIdentifiers(url: url, options: options)
         case .image:
-            try await imageIdentifiers(url: url, options: options)
-                + contentWords(url: url, content: options.contentKeywordFloor == nil ? nil : content)
+            try await imageAndContentIdentifiers(url: url, options: options, content: content)
         case .video:
             try await videoIdentifiers(url: url, options: options)
         }
@@ -108,6 +107,19 @@ public enum KeywordDetection {
             throw NSError(description: "Failed to classify \(url.lastPathComponent)")
         }
         return writtenIdentifiers(classifications.map(\.identifier))
+    }
+
+    private static func imageAndContentIdentifiers(
+        url: URL,
+        options: KeywordDetectionOptions,
+        content: (any ContentKeywordSource)?
+    ) async throws -> [String] {
+        var trace = PhaseTrace("SIMILARITYTRACE")
+        let vision = try await imageIdentifiers(url: url, options: options)
+        trace.mark("keywords vision \(url.lastPathComponent)")
+        let words = try await contentWords(url: url, content: options.contentKeywordFloor == nil ? nil : content)
+        trace.mark("keywords content \(url.lastPathComponent)")
+        return vision + words
     }
 
     private static func frameIdentifiers(url: URL, options: KeywordDetectionOptions) async throws -> [String] {
