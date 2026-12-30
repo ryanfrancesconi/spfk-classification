@@ -2,7 +2,7 @@
 
 import AVFoundation
 import Foundation
-@preconcurrency import SoundAnalysis
+import SoundAnalysis
 import SPFKBase
 
 public enum SoundClassification {
