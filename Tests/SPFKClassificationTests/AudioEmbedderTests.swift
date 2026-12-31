@@ -85,6 +85,20 @@ final class AudioEmbedderTests {
         #expect(SimilarityModelFixture.cosine(before.values, after.values) > 0.9999)
     }
 
+    /// The load runs on and is kept, so the next call does not start a second one.
+    @Test func aCancelledLoadThrowsAndKeepsTheModelLoading() async throws {
+        let embedder = AudioEmbedder(folder: CLAPAudioFixture.folder)
+        let loading = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            try await embedder.load()
+        }
+
+        await #expect(throws: CancellationError.self) { try await loading.value }
+        #expect(await embedder.isLoaded)
+
+        try await embedder.load()
+    }
+
     @Test func concurrentVectorsEqualSerialOnes() async throws {
         let (samples, rate) = try CLAPAudioFixture.monoSamples(of: TestBundleResources.shared.counting_123456789bpm60_48k)
         let excerpts = (0 ..< 6).map { Array(samples[($0 * Int(rate)) ..< (($0 + 3) * Int(rate))]) }

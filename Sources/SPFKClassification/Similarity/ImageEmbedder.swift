@@ -58,7 +58,7 @@ public actor ImageEmbedder {
     }
 
     private func loadedModel() async throws -> LoadedModel {
-        if let loading { return try await loading.value }
+        if let loading { return try await value(of: loading) }
 
         let package = model.packageURL(in: folder)
         guard model.isInstalled(in: folder) else { throw ImageEmbeddingError.modelNotInstalled(folder) }
@@ -69,10 +69,18 @@ public actor ImageEmbedder {
         let task = Task { try await LoadedModel.load(package: package, configuration: configuration) }
         loading = task
 
+        return try await value(of: task)
+    }
+
+    /// A cancelled caller leaves at once and the load runs on, since Core ML cannot end one early
+    /// and it can take minutes. A failed load is dropped, so the next call tries again.
+    private func value(of task: Task<LoadedModel, Error>) async throws -> LoadedModel {
         do {
-            return try await task.value
+            return try await task.valueUnlessCancelled()
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
-            loading = nil
+            if loading == task { loading = nil }
             throw error
         }
     }

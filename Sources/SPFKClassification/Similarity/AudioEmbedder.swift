@@ -87,7 +87,7 @@ public actor AudioEmbedder {
     }
 
     private func loadedModel() async throws -> Loaded {
-        if let loading { return try await loading.value }
+        if let loading { return try await value(of: loading) }
 
         guard model.isInstalled(in: folder) else { throw AudioEmbeddingError.modelNotInstalled(folder) }
 
@@ -102,8 +102,16 @@ public actor AudioEmbedder {
         }
         loading = task
 
+        return try await value(of: task)
+    }
+
+    /// A cancelled caller leaves at once and the load runs on, since Core ML cannot end one early
+    /// and it can take minutes. A failed load is dropped, so the next call tries again.
+    private func value(of task: Task<Loaded, Error>) async throws -> Loaded {
         do {
-            return try await task.value
+            return try await task.valueUnlessCancelled()
+        } catch is CancellationError {
+            throw CancellationError()
         } catch {
             if loading == task { loading = nil }
             throw error
