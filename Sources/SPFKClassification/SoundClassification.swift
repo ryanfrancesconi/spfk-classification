@@ -4,6 +4,7 @@ import AVFoundation
 import Foundation
 import SoundAnalysis
 import SPFKBase
+import SPFKVideo
 
 public enum SoundClassification {
     public static let defaultOverlap: Double = 0.5
@@ -16,7 +17,7 @@ public enum SoundClassification {
     }
 
     public static func analyze(
-        using mlModel: MLModel? = nil,
+        using mlModel: sending MLModel? = nil,
         url: URL,
         overlapFactor: Double = defaultOverlap,
         minimumConfidence: Double = defaultConfidence
@@ -58,17 +59,25 @@ extension SoundClassification {
     }
 
     fileprivate static func process(
-        request: SNClassifySoundRequest,
+        request: sending SNClassifySoundRequest,
         url: URL,
         overlapFactor: Double = defaultOverlap,
         minimumConfidence: Double = defaultConfidence
     ) async throws -> [SNClassification]? {
         request.overlapFactor = overlapFactor
 
+        let observer = SoundClassificationResultObserver(minimumConfidence: minimumConfidence)
+
+        // Ahead of `verifyDecodable` too: either one leaves a QuickTime movie open until the app quits,
+        // and its disk can't be ejected. See ``QuickTimeSoundAnalysis``.
+        if await AudioTrackReader.quickTimeFormat(of: url) != nil {
+            try await QuickTimeSoundAnalysis().analyze(url: url, request: request, observer: observer)
+            return observer.classifications
+        }
+
         try verifyDecodable(url: url)
 
         let analyzer = try SNAudioFileAnalyzer(url: url)
-        let observer = SoundClassificationResultObserver(minimumConfidence: minimumConfidence)
         try analyzer.add(request, withObserver: observer)
 
         try Task.checkCancellation()

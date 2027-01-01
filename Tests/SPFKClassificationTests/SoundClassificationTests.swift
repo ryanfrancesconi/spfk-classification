@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import SPFKAudioBase
 import SPFKBase
@@ -121,6 +122,38 @@ final class SoundClassificationTests: TestCaseModel {
 
         #expect(sets.count == 4)
         #expect(sets.allSatisfy { $0 == expected })
+    }
+
+    /// The same sound as an MPEG-4 file and as a QuickTime movie, which is analyzed by another route:
+    /// Core Audio would leave the movie open, and its disk impossible to eject.
+    @Test func quickTimeMovieMatchesAndIsClosed() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("sound-\(UUID().uuidString)")
+        let m4a = base.appendingPathExtension("m4a")
+        let mov = base.appendingPathExtension("mov")
+        defer { for url in [m4a, mov] { try? FileManager.default.removeItem(at: url) } }
+
+        let encode = try #require(AVAssetExportSession(
+            asset: AVURLAsset(url: TestBundleResources.shared.tabla_wav), presetName: AVAssetExportPresetAppleM4A
+        ))
+        try await encode.export(to: m4a, as: .m4a)
+
+        let wrap = try #require(AVAssetExportSession(
+            asset: AVURLAsset(url: m4a), presetName: AVAssetExportPresetPassthrough
+        ))
+        try await wrap.export(to: mov, as: .mov)
+
+        let expected = try await SoundClassification.analyze(url: m4a) ?? []
+        let results = try await SoundClassification.analyze(url: mov) ?? []
+
+        #expect(expected.isNotEmpty)
+        #expect(Set(results.map(\.identifier)) == Set(expected.map(\.identifier)))
+
+        for result in results {
+            let match = try #require(expected.first { $0.identifier == result.identifier })
+            #expect(abs(result.confidence - match.confidence) < 0.05, "\(result.identifier)")
+        }
+
+        try await waitUntil("the movie is closed") { OpenFileDescriptors.suffixesHeld(for: mov).isEmpty }
     }
 
     private static func identifierSet(url: URL) async throws -> Set<String> {
